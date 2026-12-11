@@ -32,4 +32,20 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+def startup_check():
+    try:
+        form = urllib.parse.urlencode({"grant_type":"client_credentials","client_id":os.environ["AVITO_CLIENT_ID"],"client_secret":os.environ["AVITO_CLIENT_SECRET"]}).encode()
+        token = request("https://api.avito.ru/token", form, {"Content-Type":"application/x-www-form-urlencoded"})["access_token"]
+        print("AVITO_AUTH_OK", flush=True)
+        result = request("https://api.avito.ru/core/v1/items?per_page=100&page=1", headers={"Authorization":"Bearer "+token})
+        print("AVITO_ITEMS_OK count="+str(len(result.get("resources", []))), flush=True)
+    except urllib.error.HTTPError as e:
+        print("AVITO_CHECK_HTTP_ERROR "+str(e.code), flush=True)
+    except Exception as e:
+        print("AVITO_CHECK_ERROR "+type(e).__name__, flush=True)
+
+import threading
+import urllib.error
+threading.Thread(target=startup_check, daemon=True).start()
+
 ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","10000"))), Handler).serve_forever()
